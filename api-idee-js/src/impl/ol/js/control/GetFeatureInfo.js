@@ -274,7 +274,7 @@ class GetFeatureInfo extends Control {
       const clientLayerInfos = [...geotiffInfos, ...xyzInfos];
       if (layerNamesUrls.length > 0 || clientLayerInfos.length > 0) {
         this.showInfoFromURL_(layerNamesUrls, evt.coordinate, olMap, clientLayerInfos);
-      } else {
+      } else if (!this.hasExternalPopupContent_()) {
         dialogParam.info('No existen capas consultables');
       }
     }).catch((err) => {
@@ -283,7 +283,7 @@ class GetFeatureInfo extends Control {
       if (this.activated !== true) return;
       if (layerNamesUrls.length > 0 || geotiffInfos.length > 0) {
         this.showInfoFromURL_(layerNamesUrls, evt.coordinate, olMap, geotiffInfos);
-      } else {
+      } else if (!this.hasExternalPopupContent_()) {
         dialogParam.info('No existen capas consultables');
       }
     });
@@ -1029,6 +1029,24 @@ class GetFeatureInfo extends Control {
   }
 
   /**
+   * Indica si el popup abierto tiene pestañas que no son de GetFeatureInfo, como la de una
+   * entidad vectorial seleccionada con el clic actual. El manejador de entidades atiende el
+   * `singleclick` antes que este control y elimina el popup anterior, así que cualquier pestaña
+   * ajena que haya en ese momento procede del mismo clic.
+   * - ⚠️ Advertencia: Este método no debe ser llamado por el usuario.
+   *
+   * @private
+   * @function
+   * @returns {boolean} Verdadero si el popup tiene pestañas ajenas a GetFeatureInfo.
+   * @api stable
+   */
+  hasExternalPopupContent_() {
+    const popup = this.facadeMap_.getPopup();
+    return !isNullOrEmpty(popup)
+      && popup.getTabs().some((tab) => tab.title !== GetFeatureInfo.POPUP_TITLE);
+  }
+
+  /**
    * Este método muestra información en una ventana emergente.
    * - ⚠️ Advertencia: Este método no debe ser llamado por el usuario.
    * @public
@@ -1049,8 +1067,7 @@ class GetFeatureInfo extends Control {
 
     if (layerNamesUrls.length === 0) {
       const currentPopup = this.facadeMap_.getPopup();
-      if (!isNullOrEmpty(currentPopup) && !currentPopup.getTabs()
-        .some((tab) => tab.title !== GetFeatureInfo.POPUP_TITLE)) {
+      if (!isNullOrEmpty(currentPopup) && !this.hasExternalPopupContent_()) {
         this.facadeMap_.removePopup();
       }
       this.renderGetFeatureInfoPopup_(infos, coordinate, null);
@@ -1078,8 +1095,7 @@ class GetFeatureInfo extends Control {
       popup.addTab(loadingInfoTab);
       this.facadeMap_.addPopup(popup, coordinate);
     } else {
-      const hasExternalContent = popup
-        .getTabs().some((tab) => tab.title !== GetFeatureInfo.POPUP_TITLE);
+      const hasExternalContent = this.hasExternalPopupContent_();
       if (!hasExternalContent) {
         this.facadeMap_.removePopup();
         popup = new Popup();
